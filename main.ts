@@ -17,7 +17,7 @@ import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
-import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
+import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, readGameTree, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -26,6 +26,14 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// Log what was handed in, for a quick sanity check before the scorer reads it.
+const handedIn = readGameTree(join(out, 'game'));
+const shots = readdirSync(join(out, 'screenshots'), { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.'));
+const shotBytes = shots.reduce((sum, e) => sum + lstatSync(join(out, 'screenshots', e.name)).size, 0);
+console.error(
+  `hand-in: game/ ${handedIn.files.length} files (${(handedIn.totalBytes / 1024).toFixed(1)} KiB), screenshots/ ${shots.length} files (${(shotBytes / 1024).toFixed(1)} KiB) -> ${out}`,
+);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
